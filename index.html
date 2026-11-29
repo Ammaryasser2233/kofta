@@ -5118,7 +5118,11 @@
               window.__customerRecaptcha = null;
             }
             msg.textContent =
-              "تعذر إرسال الرمز. تأكد من تفعيل Phone Authentication في Firebase.";
+              "تعذر إرسال الرمز (" +
+              (e.code || "unknown") +
+              "): " +
+              (e.message || "تحقق من إعدادات Firebase");
+            console.error("Firebase Phone Auth error:", e);
           }
         };
         window.customerVerifyOtp = async () => {
