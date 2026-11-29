@@ -5074,31 +5074,51 @@
               }
             }
             render();
+            if (customer && window.__pendingCustomerOrder) {
+              window.__pendingCustomerOrder = false;
+              setTimeout(() => {
+                if (typeof window.submitCashierOrder === "function")
+                  window.submitCashierOrder();
+              }, 250);
+            }
           });
         }
         window.customerSendOtp = async () => {
-          const msg = document.getElementById("customerAuthMessage"),
-            phone = document.getElementById("customerPhone")?.value.trim();
-          if (!/^\+?[0-9]{8,15}$/.test(phone)) {
-            msg.textContent = "أدخل رقمًا صحيحًا مع مفتاح الدولة عند الحاجة.";
+          const msg = document.getElementById("customerAuthMessage");
+          let phone = document
+            .getElementById("customerPhone")
+            ?.value.trim()
+            .replace(/[\s-]/g, "");
+          if (/^09[0-9]{8}$/.test(phone)) phone = "+249" + phone.slice(1);
+          else if (/^01[0-9]{8}$/.test(phone)) phone = "+249" + phone.slice(1);
+          else if (/^249[0-9]{9}$/.test(phone)) phone = "+" + phone;
+          if (!/^\+[1-9][0-9]{7,14}$/.test(phone)) {
+            msg.textContent =
+              "أدخل رقمًا صحيحًا، مثل 0912345678 أو +249912345678.";
             return;
           }
           try {
-            if (!confirmation)
+            if (!confirmation) {
+              if (!window.__customerRecaptcha)
+                window.__customerRecaptcha =
+                  new firebase.auth.RecaptchaVerifier("customerRecaptcha", {
+                    size: "invisible",
+                  });
               confirmation = await firebase
                 .auth()
-                .signInWithPhoneNumber(
-                  phone,
-                  window.__customerRecaptcha ||
-                    (window.__customerRecaptcha =
-                      new firebase.auth.RecaptchaVerifier("customerRecaptcha", {
-                        size: "invisible",
-                      })),
-                );
+                .signInWithPhoneNumber(phone, window.__customerRecaptcha);
+            }
             document.getElementById("customerOtpBox").classList.add("visible");
-            msg.textContent = "تم إرسال الرمز.";
+            msg.textContent = "تم إرسال رمز OTP إلى هاتفك.";
           } catch (e) {
-            msg.textContent = "تعذر إرسال الرمز: " + e.message;
+            if (window.__customerRecaptcha) {
+              try {
+                window.__customerRecaptcha.clear();
+              } catch (_) {}
+              window.__customerRecaptcha = null;
+            }
+            msg.textContent =
+              "تعذر إرسال الرمز. تأكد من تفعيل Phone Authentication في Firebase.";
           }
         };
         window.customerVerifyOtp = async () => {
